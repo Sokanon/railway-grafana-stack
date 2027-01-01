@@ -13,8 +13,7 @@ scrape_configs:
     static_configs:
       - targets: ["${GRAFANA_HOST}:${GRAFANA_PORT}"]
 
-  # Add your own scrape targets below by setting EXTRA_SCRAPE_TARGETS
-  # or by forking and editing this file
+  # To add your own scrape targets, fork the repo and edit this file
   # - job_name: "my-app"
   #   static_configs:
   #     - targets: ["my-app.railway.internal:8080"]

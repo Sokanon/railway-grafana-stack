@@ -1,10 +1,10 @@
-FROM prom/prometheus:latest
+FROM prom/prometheus:v3.17.0
 
 USER root
 
-# Copy config as template (env vars substituted at runtime)
-COPY packages/prometheus/prometheus.yml /etc/prometheus/prometheus.template.yml
-COPY --chmod=755 packages/prometheus/entrypoint.sh /entrypoint.sh
+# Paths are relative to packages/prometheus, the service's root directory on Railway
+COPY prometheus.yml /etc/prometheus/prometheus.template.yml
+COPY --chmod=755 entrypoint.sh /entrypoint.sh
 
 # Railway requires apps to listen on PORT; default to 9090 for Prometheus.
 ENV PORT=9090

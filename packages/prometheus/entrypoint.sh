@@ -19,7 +19,7 @@ sed -e "s|\${GRAFANA_HOST}|${GRAFANA_HOST:-localhost}|g" \
 exec /bin/prometheus \
   --config.file=/tmp/prometheus.yml \
   --storage.tsdb.path=/prometheus \
-  --web.listen-address="0.0.0.0:${LISTEN_PORT}" \
+  --web.listen-address="[::]:${LISTEN_PORT}" \
   --web.console.libraries=/usr/share/prometheus/console_libraries \
   --web.console.templates=/usr/share/prometheus/consoles \
   --web.enable-lifecycle

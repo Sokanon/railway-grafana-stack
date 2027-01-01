@@ -1,88 +1,73 @@
-# Grafana + Prometheus + Loki Monitoring Stack
+# Grafana, Prometheus and Loki
 
-One-click deploy of a full observability stack on Railway. Includes [Grafana](https://grafana.com/) for dashboards, [Prometheus](https://prometheus.io/) for metrics collection, and [Loki](https://grafana.com/oss/loki/) for log aggregation.
+One-click deploy of [Grafana](https://grafana.com/) 13.4, [Prometheus](https://prometheus.io/) 3.17 and [Loki](https://grafana.com/oss/loki/) 3.7 on Railway.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/template/TEMPLATE_CODE)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/grafana-stack)
 
-## Services Included
+## What the Template Sets Up
 
-- **Grafana** -- Visualization and dashboarding with pre-configured Prometheus and Loki datasources
-- **Prometheus** -- Metrics collection and time-series database with self-monitoring and Grafana scrape targets
-- **Loki** -- Log aggregation system optimized for storing and querying logs from your services
+| Service | Root directory | Volume | Network |
+|---------|----------------|--------|---------|
+| `grafana` | `packages/grafana` | `/var/lib/grafana` | Public domain, port 3000 |
+| `prometheus` | `packages/prometheus` | `/prometheus` | Private only, port 9090 |
+| `loki` | `packages/loki` | `/loki` | Private only, port 3100 |
 
-## Architecture
+Grafana starts with Prometheus and Loki added as data sources. Prometheus scrapes itself and Grafana. Loki receives only the logs that you send to it.
 
-All three services communicate over Railway's private network. Grafana queries Prometheus and Loki for data. Prometheus scrapes metrics from itself and Grafana by default.
-
-```
-Grafana (port 3000) --queries--> Prometheus (port 9090)
-Grafana (port 3000) --queries--> Loki (port 3100)
-Prometheus (port 9090) --scrapes--> Grafana (port 3000)
-Your apps --push logs--> Loki (port 3100)
-```
-
-## Environment Variables
+## Variables
 
 ### Grafana
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `PORT` | Port Grafana listens on (Railway healthcheck port) | `3000` |
-| `GF_SECURITY_ADMIN_PASSWORD` | Admin login password | Auto-generated |
 | `GF_SECURITY_ADMIN_USER` | Admin username | `admin` |
-| `PROMETHEUS_HOST` | Prometheus private domain (auto-wired) | `${{Prometheus.RAILWAY_PRIVATE_DOMAIN}}` |
-| `PROMETHEUS_PORT` | Prometheus listen port | `9090` |
-| `LOKI_HOST` | Loki private domain (auto-wired) | `${{Loki.RAILWAY_PRIVATE_DOMAIN}}` |
-| `LOKI_PORT` | Loki listen port | `3100` |
+| `GF_SECURITY_ADMIN_PASSWORD` | Admin password, read on the first start only | Generated |
+| `GF_SERVER_ROOT_URL` | Public URL used in links | The public domain |
+| `PROMETHEUS_HOST` | Prometheus private domain | `${{prometheus.RAILWAY_PRIVATE_DOMAIN}}` |
+| `LOKI_HOST` | Loki private domain | `${{loki.RAILWAY_PRIVATE_DOMAIN}}` |
+| `PORT` | HTTP port | `3000` |
 
 ### Prometheus
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `PORT` | Port Prometheus listens on (Railway healthcheck port) | `9090` |
-| `GRAFANA_HOST` | Grafana private domain for scraping (auto-wired) | `${{Grafana.RAILWAY_PRIVATE_DOMAIN}}` |
-| `GRAFANA_PORT` | Grafana listen port for scraping | `3000` |
+| `GRAFANA_HOST` | Grafana private domain to scrape | `${{grafana.RAILWAY_PRIVATE_DOMAIN}}` |
+| `PORT` | HTTP port | `9090` |
+
+Prometheus keeps 15 days of metrics.
 
 ### Loki
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `PORT` | Port Loki listens on (Railway healthcheck port) | `3100` |
+| `LOKI_RETENTION_PERIOD` | How long logs are kept, at least `24h`, or `0s` to keep them forever | `744h` (`0s` if unset) |
+| `PORT` | HTTP port | `3100` |
 
-## Post-Deployment
+## After Deploying
 
-1. Open the Grafana public URL from your Railway dashboard
-2. Log in with the admin credentials (username: `admin`, password: from `GF_SECURITY_ADMIN_PASSWORD`)
-3. Prometheus and Loki datasources are pre-configured and ready to use
-4. Import dashboards or create your own
+1. Open the public domain of `grafana`.
+2. Log in as `admin` with the value of `GF_SECURITY_ADMIN_PASSWORD`.
+3. Open **Explore** and select Prometheus or Loki.
 
-## Adding Scrape Targets to Prometheus
+## Adding Scrape Targets
 
-To monitor your own Railway services, fork this repo and add targets to `packages/prometheus/prometheus.yml`:
+Fork this repo, point the `prometheus` service at your fork and add a job to `packages/prometheus/prometheus.yml`:
 
 ```yaml
 scrape_configs:
   - job_name: "my-app"
     static_configs:
-      - targets: ["your-service.railway.internal:8080"]
+      - targets: ["my-app.railway.internal:8080"]
 ```
 
-Your service must expose a `/metrics` endpoint in Prometheus format.
+The app must serve metrics in Prometheus format at `/metrics` and listen on IPv6 (`::`).
 
 ## Sending Logs to Loki
 
-Push logs to Loki from your services using the Loki push API:
+From a service in the same project, use [Grafana Alloy](https://grafana.com/docs/alloy/) or a Loki client library, or post to the push API:
 
 ```
-POST http://${{Loki.RAILWAY_PRIVATE_DOMAIN}}:3100/loki/api/v1/push
+http://${{loki.RAILWAY_PRIVATE_DOMAIN}}:3100/loki/api/v1/push
 ```
 
-Or use [Grafana Alloy](https://grafana.com/docs/alloy/) / [Promtail](https://grafana.com/docs/loki/latest/send-data/promtail/) as a log shipper.
-
-## Volumes
-
-| Service | Mount Path | Purpose |
-|---------|------------|---------|
-| Grafana | `/var/lib/grafana` | Dashboards, users, preferences |
-| Prometheus | `/prometheus` | Time-series metrics data |
-| Loki | `/loki` | Log chunks and index data |
+Loki has no public domain because it has no authentication.
